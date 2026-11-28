@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SAT Bolívar | Sistema de Alerta Temprana y Reporte Ciudadano - GIRD</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Google Fonts & FontAwesome (solo para controles flotantes del mapa) -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Estilos Personalizados GIRD -->
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Encabezado Institucional -->
+    <div class="header-container">
+        <div class="header-badge">
+            <div class="header-status-indicator">
+                <span class="live-dot"></span>
+                <span>SISTEMA DE ALERTA TEMPRANA · PROVINCIA DE BOLÍVAR</span>
+            </div>
+            <h1>GIRD BOLÍVAR · SAT Y REPORTE CIUDADANO</h1>
+        </div>
+    </div>
+
+    <!-- Selector de Mapa Base (Estándar y Satelital) -->
+    <div class="basemap-control">
+        <button class="basemap-toggle" onclick="toggleBasemapMenu()" aria-label="Cambiar Mapa Base" title="Capas de Mapa Base">
+            <i class="fa-solid fa-layer-group"></i>
+        </button>
+        <div id="basemapMenu" class="basemap-menu">
+            <div class="basemap-title">Mapas Base</div>
+            <label class="basemap-option">
+                <input type="radio" name="basemap" value="voyager" checked onchange="changeBasemap(this.value)">
+                <span>Mapa Estándar</span>
+            </label>
+            <label class="basemap-option">
+                <input type="radio" name="basemap" value="satellite" onchange="changeBasemap(this.value)">
+                <span>Vista Satelital</span>
+            </label>
+        </div>
+    </div>
+
+    <!-- Botón Toggle Panel Lateral -->
+    <button class="panel-toggle" id="panelToggle" onclick="togglePanel()" aria-label="Menú">
+        <i class="fa-solid fa-bars"></i>
+    </button>
+
+    <!-- Botón Toggle Dashboard -->
+    <button class="dashboard-toggle" onclick="toggleDashboard()" aria-label="Estadísticas de Emergencia" title="Dashboard Estadístico">
+        <i class="fa-solid fa-chart-pie"></i>
+    </button>
+
+    <!-- Contenedor del Mapa Leaflet -->
+    <div id="map"></div>
+
+    <!-- Modal Dashboard Estadístico GIRD -->
+    <div id="dashboardModal" class="dashboard-modal">
+        <div class="dashboard-content">
+            <div class="dashboard-header">
+                <div>
+                    <h2>Monitor de Emergencias y Amenazas GIRD</h2>
+                    <p class="dashboard-subtitle">Provincia de Bolívar · Estadísticas consolidadas en tiempo real</p>
+                </div>
+                <button onclick="toggleDashboard()" class="close-btn" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <!-- KPIs Rápidos -->
+            <div class="kpi-grid">
+                <div class="kpi-card danger">
+                    <div class="kpi-value" id="kpiTotalEventos">0</div>
+                    <div class="kpi-label">Total Amenazas</div>
+                </div>
+                <div class="kpi-card warning">
+                    <div class="kpi-value" id="kpiCriticos">0</div>
+                    <div class="kpi-label">Nivel Crítico/Alto</div>
+                </div>
+                <div class="kpi-card orange">
+                    <div class="kpi-value" id="kpiAfectados">0</div>
+                    <div class="kpi-label">Personas Afectadas</div>
+                </div>
+                <div class="kpi-card blue">
+                    <div class="kpi-value" id="kpiHeridos">0</div>
+                    <div class="kpi-label">Heridos / Víctimas</div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-container">
+                    <h3>Amenazas por Tipología</h3>
+                    <canvas id="typeChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <h3>Nivel de Severidad (Semáforo)</h3>
+                    <canvas id="severityChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="chart-container full-width">
+                <h3>Evolución Cronológica de Reportes</h3>
+                <canvas id="timeChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel de Control Principal (Lateral) -->
+    <div class="main-panel" id="mainPanel">
+        <div class="panel-header">
+            <h2>Panel de Control GIRD</h2>
+            <span class="panel-badge">SAT-Bolívar</span>
+        </div>
+
+        <div class="scroll-content">
+
+            <!-- Tarjeta: Filtros de Amenazas -->
+            <div class="section-card">
+                <div class="section-title">Filtros de Monitoreo</div>
+                
+                <div class="input-group">
+                    <label>Tipo de Amenaza</label>
+                    <select id="filterTipo" class="select-std" onchange="aplicarFiltros()">
+                        <option value="todos">Todos los eventos</option>
+                        <option value="Deslizamiento / Movimiento en Masa">Deslizamiento / Aluvión</option>
+                        <option value="Inundación / Desbordamiento">Inundación / Crecida de Río</option>
+                        <option value="Incendio Forestal">Incendio Forestal</option>
+                        <option value="Falla Geológica / Hundimiento">Falla Geológica / Asentamiento</option>
+                        <option value="Colapso Estructural">Colapso Estructural</option>
+                        <option value="Sismo">Movimiento Telúrico / Sismo</option>
+                        <option value="Vendaval / Clima Adverso">Vendaval / Clima Severo</option>
+                    </select>
+                </div>
+
+                <div class="date-filter-row">
+                    <div class="input-compact">
+                        <label>Desde</label>
+                        <input type="date" id="dateStart">
+                    </div>
+                    <div class="input-compact">
+                        <label>Hasta</label>
+                        <input type="date" id="dateEnd">
+                    </div>
+                </div>
+
+                <button class="btn-filter" onclick="aplicarFiltros()">
+                    Actualizar Vista
+                </button>
+            </div>
+
+            <!-- Tarjeta: Capas Territoriales -->
+            <div class="section-card">
+                <div class="section-title">Capas Territoriales</div>
+
+                <div class="layers-compact">
+                    <label class="layer-row">
+                        <div class="layer-label">
+                            <span class="dot purple"></span>
+                            <span>Límites Prov. Bolívar</span>
+                        </div>
+                        <div class="toggle-wrapper">
+                            <input type="checkbox" id="bolivarLayer" checked>
+                            <div class="toggle-switch"></div>
+                        </div>
+                    </label>
+
+                    <label class="layer-row">
+                        <div class="layer-label">
+                            <span class="dot red"></span>
+                            <span>Reportes de Amenazas</span>
+                        </div>
+                        <div class="toggle-wrapper">
+                            <input type="checkbox" id="reportesLayer" checked>
+                            <div class="toggle-switch"></div>
+                        </div>
+                    </label>
+
+                    <label class="layer-row">
+                        <div class="layer-label">
+                            <span class="dot orange"></span>
+                            <span>Densidad / Calor (KDE)</span>
+                        </div>
+                        <div class="toggle-wrapper">
+                            <input type="checkbox" id="heatmapToggle">
+                            <div class="toggle-switch"></div>
+                        </div>
+                    </label>
+
+                    <label class="layer-row" id="azLayerRowFiltrados" style="display:none;">
+                        <div class="layer-label">
+                            <span class="dot cyan"></span>
+                            <span>Zona Analizada</span>
+                        </div>
+                        <div class="toggle-wrapper">
+                            <input type="checkbox" id="azFiltradosToggle" checked>
+                            <div class="toggle-switch"></div>
+                        </div>
+                    </label>
+
+                    <label class="layer-row" id="azLayerRowKDE" style="display:none;">
+                        <div class="layer-label">
+                            <span class="dot yellow"></span>
+                            <span>Densidad Local</span>
+                        </div>
+                        <div class="toggle-wrapper">
+                            <input type="checkbox" id="azKdeToggle" checked>
+                            <div class="toggle-switch"></div>
+                        </div>
+                    </label>
+                </div>
+                <div class="status-text" id="status">Sincronizado con Supabase GIRD19UEB</div>
+            </div>
+
+            <!-- Tarjeta: Nuevo Reporte Ciudadano -->
+            <div class="section-card">
+                <div class="section-title">Enviar Reporte de Emergencia</div>
+                <form id="reportForm" autocomplete="off">
+                    <button type="button" class="btn-location-compact" onclick="obtenerUbicacion()">
+                        Obtener Mi Coordenada GPS
+                    </button>
+
+                    <div class="coords-row">
+                        <div class="input-compact">
+                            <label>Latitud</label>
+                            <input type="number" id="latitud" step="any" placeholder="-1.6763" readonly required>
+                        </div>
+                        <div class="input-compact">
+                            <label>Longitud</label>
+                            <input type="number" id="longitud" step="any" placeholder="-79.1194" readonly required>
+                        </div>
+                    </div>
+                    <small class="helper-text">Haz clic directo sobre el mapa de Bolívar para fijar la coordenada.</small>
+
+                    <div class="input-group">
+                        <label>Tipo de Amenaza / Incidente *</label>
+                        <select id="tipoReporte" class="select-std" required>
+                            <option value="Deslizamiento / Movimiento en Masa">Deslizamiento / Aluvión</option>
+                            <option value="Inundación / Desbordamiento">Inundación / Crecida de Río</option>
+                            <option value="Incendio Forestal">Incendio Forestal</option>
+                            <option value="Falla Geológica / Hundimiento">Falla Geológica / Hundimiento</option>
+                            <option value="Colapso Estructural">Colapso Estructural</option>
+                            <option value="Sismo">Sismo / Movimiento Telúrico</option>
+                            <option value="Vendaval / Clima Adverso">Vendaval / Granizada Severa</option>
+                            <option value="Otro">Otro Evento Adverso</option>
+                        </select>
+                    </div>
+
+                    <div class="input-group">
+                        <label>Nivel de Alerta / Severidad *</label>
+                        <select id="nivelAlerta" class="select-std" required>
+                            <option value="Crítico">Crítico (Emergencia con Afectación Inmediata)</option>
+                            <option value="Alto">Alto (Peligro Inminente / Vía o Cauce Comprometido)</option>
+                            <option value="Medio" selected>Medio (Precaución / Monitoreo Requerido)</option>
+                            <option value="Bajo">Bajo (Informativo / Sin Daños Materiales)</option>
+                        </select>
+                    </div>
+
+                    <div class="coords-row">
+                        <div class="input-compact">
+                            <label>Personas Afectadas</label>
+                            <input type="number" id="afectados" min="0" value="0">
+                        </div>
+                        <div class="input-compact">
+                            <label>Heridos / Víctimas</label>
+                            <input type="number" id="heridos" min="0" value="0">
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label>Descripción del Evento y Necesidades</label>
+                        <textarea id="descripcion" placeholder="Describa el evento, afectación a viviendas, puentes, vías bloqueadas o necesidades inmediatas..." rows="3" class="textarea-std"></textarea>
+                    </div>
+
+                    <button type="submit" class="btn-submit-compact">
+                        REGISTRAR REPORTE CIUDADANO
+                    </button>
+
+                    <div id="formStatus" class="form-status" style="display: none;"></div>
+
+                    <!-- Botones de Exportación Oficial -->
+                    <div class="export-section">
+                        <button type="button" class="btn-pdf" onclick="descargarPDF()">
+                            Descargar Informe de Situación (EVIN) en PDF
+                        </button>
+                        
+                        <div class="export-buttons-row">
+                            <button type="button" class="btn-export-alt geojson" onclick="descargarGeoJSON()">
+                                Descargar GeoJSON
+                            </button>
+                            <button type="button" class="btn-export-alt csv" onclick="descargarCSV()">
+                                Descargar CSV
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Botón Flotante Asistente SIRA-SAT (Izquierda) -->
+    <button class="mira-fab" id="miraFab" onclick="toggleMira()" aria-label="Asistente SIRA GIRD" title="Asistente SAT y Análisis Zonal">
+        <i class="fa-solid fa-robot"></i>
+        <span class="mira-fab-pulse"></span>
+    </button>
+
+    <!-- Contenedor del Asistente SIRA (SAT + Análisis Zonal) -->
+    <div class="mira-container mira-hidden" id="miraPanel">
+        <div class="mira-header">
+            <div class="mira-title">
+                <span>SIRA · ASISTENTE GIRD</span>
+                <span class="mira-badge">IA-SAT</span>
+            </div>
+            <div class="mira-header-actions">
+                <button class="mira-minimize" onclick="toggleMira()" aria-label="Minimizar"><i class="fa-solid fa-minus"></i></button>
+            </div>
+        </div>
+
+        <!-- Pestañas del Asistente -->
+        <div class="mira-tabs" id="miraTabs">
+            <button class="mira-tab active" id="miraTabChat" onclick="switchMiraTab('chat')">
+                Consultas GIRD
+            </button>
+            <button class="mira-tab" id="miraTabAZ" onclick="switchMiraTab('az')">
+                Análisis Zonal
+            </button>
+        </div>
+
+        <!-- Panel 1: Chat de Inteligencia GIRD -->
+        <div class="mira-tab-panel" id="miraTabPanelChat">
+            <div class="mira-body" id="miraBody">
+                <div class="mira-welcome">
+                    <p class="mira-welcome-title">Agente SIRA Activo</p>
+                    <p class="mira-welcome-sub">Sistema de Inteligencia para Riesgo y Alerta Temprana en Bolívar</p>
+                    <div class="mira-suggestions">
+                        <button class="mira-chip" onclick="miraChip('resumen general')">Resumen Amenazas</button>
+                        <button class="mira-chip" onclick="miraChip('amenaza mas frecuente')">Mayor Amenaza</button>
+                        <button class="mira-chip" onclick="miraChip('nivel de alerta actual')">Nivel Crítico</button>
+                        <button class="mira-chip" onclick="miraChip('recomendaciones deslizamiento')">Medidas de Mitigación</button>
+                    </div>
+                </div>
+            </div>
+            <div class="mira-input-bar">
+                <input type="text" id="miraInput" class="mira-input" placeholder="Ej: ¿Cuáles son las amenazas más recurrentes?"
+                    onkeydown="if(event.key==='Enter')miraSend()" autocomplete="off">
+                <button class="mira-send" onclick="miraSend()" aria-label="Enviar consulta">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Panel 2: Análisis Espacial Zonal (Turf.js) -->
+        <div class="mira-tab-panel mira-tab-panel--hidden" id="miraTabPanelAZ">
+            <div class="mira-body mira-body--az">
+                <div class="az-panel open" id="azPanel">
+                    <div class="section-title">Geoprocesamiento de Impacto</div>
+                    <p style="font-size:11px; color:#cbd5e1; margin-bottom:12px;">Determina el área de influencia de una quebrada, deslizamiento o cauce hídrico:</p>
+
+                    <div class="az-mode-row">
+                        <button class="az-mode-btn" id="az-btn-punto" onclick="azActivarModo('punto')">
+                            Punto + Buffer
+                        </button>
+                        <button class="az-mode-btn" id="az-btn-rect" onclick="azActivarModo('rect')">
+                            Polígono / BBox
+                        </button>
+                    </div>
+
+                    <div class="az-buffer-row" id="azBufferRow">
+                        <input type="number" id="azBufferInput" class="az-buffer-input"
+                            placeholder="Radio del buffer (ej: 500)" min="50" max="20000" step="50" value="500">
+                        <span class="az-buffer-unit">metros</span>
+                    </div>
+
+                    <div class="az-status" id="azStatus">Selecciona un modo para iniciar el análisis espacial</div>
+
+                    <button class="az-clear-btn" id="azClearBtn" onclick="azLimpiar()">
+                        Limpiar Análisis
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dependencias JS: Leaflet, Heatmap, Chart.js, jsPDF, Turf.js -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+
+    <!-- Lógica de la Aplicación -->
+    <script src="app.js"></script>
+    <script src="sat_gird.js"></script>
+</body>
+
+</html>
