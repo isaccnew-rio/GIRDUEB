@@ -304,6 +304,28 @@ body {
     border: 1px solid rgba(239, 68, 68, 0.3);
 }
 
+.panel-author-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 20px;
+    background: linear-gradient(90deg, rgba(6, 182, 212, 0.12), rgba(2, 132, 199, 0.04));
+    border-bottom: 1px solid var(--border-light);
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 0.3px;
+}
+
+.panel-author-banner i {
+    color: var(--sat-cyan);
+    font-size: 12px;
+}
+
+.panel-author-banner strong {
+    color: var(--text-main);
+    font-weight: 600;
+}
+
 .scroll-content {
     flex: 1;
     overflow-y: auto;
